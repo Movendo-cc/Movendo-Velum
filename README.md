@@ -67,25 +67,38 @@ Run it on a private network, reachable only by the service that calls it.
 
 The published weights are PyTorch pickles, a format that can run code when loaded. The service never loads one.
 `scripts/convert.py` checks each file's SHA-256 against the recorded value, loads it once and writes ONNX to
-`models/`. The service image installs only `requirements.txt` (onnxruntime, numpy, Pillow, FastAPI): about 200 MB,
-plus about 170 MB for the plate model (about 100 MB more with the face model).
+`models/`. The service image installs only `requirements.txt` (onnxruntime, numpy, Pillow, FastAPI) and holds the
+plate model: about 780 MB unpacked (`docker image inspect`), the model 175 MB of it. About 100 MB more with the face model.
 
-Where the model lives. The converted `plates.onnx` is kept privately by whoever runs the service, never in this
-repository. Two ways to give it to a running copy:
+Where the model comes from. The converted `plates.onnx` is never committed to this repository. Three ways to give it to
+a running copy:
 
-- **Fetched at start (a build straight from this repository).** Set `VELUM_PLATES_URL` to an https address the file
-  can be downloaded from (for example a signed address of an object in private storage) and `VELUM_PLATES_SHA256` to
-  its SHA-256. `velum/fetch_model.py` runs before the service: it downloads the file once, checks the hash, and the
-  service does not start if either is missing or wrong. The address is never logged.
-- **Already on disk.** Mount a volume at the models folder, or build the image with the file in `models/`. It is used
-  as it is, and checked when `VELUM_PLATES_SHA256` is set.
+- **Built into the image (the default).** `docker build` runs two stages. The first downloads the author's `best.pt`
+  from the address in the Dockerfile (`PLATES_PT_URL`), `scripts/convert.py` refuses it unless its SHA-256 is the
+  recorded one, and converts it with Ultralytics and CPU-only PyTorch. The second stage, the service, copies across only
+  `plates.onnx`: no Ultralytics, PyTorch or pickle in the image that runs, and no address or secret to set. The
+  conversion gives the same bytes every time with the pinned versions:
+  `plates.onnx` SHA-256 `3b8e943ff95f4f6aad083d0512763c12fa2c8a2bfea5daab1c6b591f999dd8d5` (175,222,896 bytes), which
+  can be set as `VELUM_PLATES_SHA256` to have the service check it at start. If the author's download address stops
+  working, the build stops; pass `--build-arg PLATES_PT_URL=…` with another copy of the same file (the hash check
+  still applies).
+- **Fetched at start.** Set `VELUM_PLATES_URL` to an https address the file can be downloaded from (for example a
+  signed address of an object in private storage) and `VELUM_PLATES_SHA256` to its SHA-256. `velum/fetch_model.py`
+  runs before the service: when no file is on disk it downloads it once, checks the hash, and the service does not
+  start if either is missing or wrong. The address is never logged. Not needed with the default build.
+- **Already on disk.** Mount a volume at the models folder. It is used as it is, and checked when
+  `VELUM_PLATES_SHA256` is set.
+
+To convert by hand instead:
 
 ```
+pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements-convert.txt
 python scripts/convert.py path/to/best.pt                          # plates only
 python scripts/convert.py path/to/best.pt path/to/yolov8m-face.pt  # with faces, for BLUR_FACES=true
-docker build -t movendo-velum .
 ```
+
+The plate model has two classes, `license` (0) and `face` (1); the service uses only class 0.
 
 ## Tests
 
