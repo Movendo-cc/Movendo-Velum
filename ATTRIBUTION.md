@@ -14,7 +14,9 @@
 - **On request:** if the author, or anyone with rights in the model, asks, the model will be removed or replaced.
   Write to hello@movendo.cc.
 - **Not in this repository:** neither the original weights nor the converted ONNX file is committed or published
-  here. Whoever runs the service keeps the file privately (see the README, Models).
+  here. The Dockerfile downloads the author's file from the address the author publishes (`setup.sh` in
+  dashcam_anonymizer), checks it against the recorded SHA-256 and converts it inside the build, so the converted file
+  exists only in the built image (see the README, Models).
 
 ## Face model (off by default, not used)
 

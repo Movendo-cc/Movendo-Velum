@@ -1,5 +1,6 @@
-# Only for scripts/convert.py, run once on a developer machine. Never installed in the service image.
+# Only for scripts/convert.py, run in the Dockerfile's build stage (or once on a developer machine). Never installed in the
+# service image. PyTorch is pinned in the Dockerfile (CPU wheel), not here.
 ultralytics==8.4.220
 onnx==1.23.2
-onnxslim
-dill
+onnxslim==0.1.99
+dill==0.4.1
